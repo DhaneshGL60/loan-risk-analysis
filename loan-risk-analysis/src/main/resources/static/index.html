@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Risk Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background-color: #f5f5f5; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h1 { color: #333; text-align: center; margin-bottom: 30px; }
+        .upload-section { border: 2px dashed #ddd; padding: 30px; text-align: center; margin-bottom: 20px; border-radius: 8px; }
+        .file-input { margin: 20px 0; }
+        input[type="file"] { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        button { background-color: #007bff; color: white; padding: 12px 24px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin: 5px; }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        .results-section { margin-top: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; font-weight: bold; color: #333; }
+        tr:hover { background-color: #f5f5f5; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .status.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .status.loading { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .hidden { display: none; }
+        .risk-high { background-color: #f8d7da; }
+        .risk-medium { background-color: #fff3cd; }
+        .risk-low { background-color: #d4edda; }
+        .actions { text-align: center; margin: 20px 0; }
+        .progress-bar-container { width: 100%; background-color: #e0e0e0; border-radius: 5px; margin-top: 10px; overflow: hidden; }
+        .progress-bar { width: 0%; height: 20px; background-color: #4CAF50; text-align: center; color: white; line-height: 20px; border-radius: 5px; transition: width 0.5s ease-in-out; }
+        .graphs-container { display: flex; flex-wrap: wrap; justify-content: space-around; margin-top: 30px; }
+        .graph-item { width: 48%; margin-bottom: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); box-sizing: border-box; }
+        .filter-section { margin-top: 20px; padding: 20px; background-color: #f8f9fa; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; }
+        .filter-group { display: flex; flex-direction: column; }
+        .filter-group label { margin-bottom: 5px; font-weight: bold; color: #555; }
+        .filter-group select, .filter-group input[type="number"] { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .filter-buttons button { padding: 10px 20px; font-size: 14px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Credit Risk Analysis System</h1>
+    <div class="upload-section">
+        <h3>Upload CSV File</h3>
+        <p>Select a CSV file for analysis, or the default file will be used.</p>
+        <div class="file-input"><input type="file" id="csvFile" accept=".csv" /></div>
+        <button onclick="uploadFile()" id="uploadBtn">Upload and Process</button>
+        <div id="progressBarContainer" class="progress-bar-container hidden">
+            <div id="progressBar" class="progress-bar">0%</div>
+        </div>
+    </div>
+    <div id="status" class="status hidden"></div>
+    <div class="actions">
+        <button onclick="loadResults()" id="loadBtn">Load Results</button>
+        <button onclick="downloadResults()" id="downloadBtn">Download CSV</button>
+        <button onclick="clearResults()" id="clearBtn">Clear Results</button>
+    </div>
+</div>
+<div class="container graphs-container">
+    <div class="graph-item"><h2>Risk Category Distribution</h2><canvas id="riskCategoryChart"></canvas></div>
+    <div class="graph-item"><h2>Credit Score Distribution</h2><canvas id="creditScoreChart"></canvas></div>
+    <div class="graph-item"><h2>Income vs. Debt Ratio</h2><canvas id="incomeDebtChart"></canvas></div>
+    <div class="graph-item"><h2>Loan Amount Distribution</h2><canvas id="loanAmountChart"></canvas></div>
+</div>
+<div class="container results-section">
+    <h3>Analysis Results</h3>
+    <div class="filter-section">
+        <div class="filter-group"><label for="filterCreditScoreMin">Credit Score (Min):</label><input type="number" id="filterCreditScoreMin" placeholder="e.g., 300"></div>
+        <div class="filter-group"><label for="filterCreditScoreMax">Credit Score (Max):</label><input type="number" id="filterCreditScoreMax" placeholder="e.g., 850"></div>
+        <div class="filter-group"><label for="filterIncomeMin">Income (Min):</label><input type="number" id="filterIncomeMin" placeholder="e.g., 20000"></div>
+        <div class="filter-group"><label for="filterIncomeMax">Income (Max):</label><input type="number" id="filterIncomeMax" placeholder="e.g., 100000"></div>
+        <div class="filter-group"><label for="filterDebtRatioMin">Debt Ratio (Min):</label><input type="number" step="0.01" id="filterDebtRatioMin" placeholder="e.g., 0.1"></div>
+        <div class="filter-group"><label for="filterDebtRatioMax">Debt Ratio (Max):</label><input type="number" step="0.01" id="filterDebtRatioMax" placeholder="e.g., 0.5"></div>
+        <div class="filter-group">
+            <label for="filterRiskCategory">Risk Category:</label>
+            <select id="filterRiskCategory">
+                <option value="">All</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+            </select>
+        </div>
+        <div class="filter-buttons">
+            <button onclick="applyFilters()">Apply Filters</button>
+            <button onclick="clearFilters()">Clear Filters</button>
+        </div>
+    </div>
+    <div id="resultsContainer"><p>No results to display. Upload a CSV file to begin analysis.</p></div>
+</div>
+<script>
+    const API_BASE = '/api/credit-risk';
+    let allResultsData = [];
+    function clearResults() { document.getElementById('resultsContainer').innerHTML = '<p>No results to display. Upload a CSV file to begin analysis.</p>'; hideStatus(); allResultsData = []; clearGraphs(); }
+    function showStatus(message, type) { const s = document.getElementById('status'); s.textContent = message; s.className = `status ${type}`; s.classList.remove('hidden'); }
+    function hideStatus() { document.getElementById('status').classList.add('hidden'); }
+    function updateProgressBar(progress) { document.getElementById('progressBarContainer').classList.remove('hidden'); const pb = document.getElementById('progressBar'); pb.style.width = `${progress}%`; pb.textContent = `${progress}%`; }
+    function hideProgressBar() { document.getElementById('progressBarContainer').classList.add('hidden'); const pb = document.getElementById('progressBar'); pb.style.width = '0%'; pb.textContent = '0%'; }
+    async function uploadFile() {
+        const fileInput = document.getElementById('csvFile');
+        const uploadBtn = document.getElementById('uploadBtn');
+        let file;
+        if (fileInput.files[0]) { file = fileInput.files[0]; } else { try { const response = await fetch('/data/credit-risk-data.csv'); const fileText = await response.text(); const blob = new Blob([fileText], { type: 'text/csv' }); file = new File([blob], 'credit-risk-data.csv'); } catch (err) { showStatus('Failed to load default CSV from project', 'error'); return; } }
+        const requiredHeaders = ["customerId","customerName","creditScore","income","debtToIncomeRatio","paymentHistory","employmentYears","loanAmount","loanPurpose","existingLoans","propertyValue","maritalStatus","educationLevel","industry","riskCategory","status","additionalInfo","recommendations","birthDate","age","employmentType","monthlyExpenses","savingsBalance","creditHistoryYears","numberOfCreditCards","creditCardUtilization","hasBankruptcy","bankruptcyYearsAgo","hasForeclosure","foreclosureYearsAgo","residenceType","yearsAtCurrentAddress","loanTerm","interestRate","collateralType","collateralValue","guarantorStatus","guarantorCreditScore","guarantorIncome","guarantorRelationship"];
+        const fileText = await file.text();
+        const fileHeaders = fileText.split('\n')[0].trim().split(',');
+        if (!requiredHeaders.every(h => fileHeaders.includes(h))) { showStatus('CSV is missing required headers', 'error'); return; }
+        const formData = new FormData();
+        formData.append('file', file);
+        uploadBtn.disabled = true;
+        showStatus('Processing file... Please wait.', 'loading');
+        updateProgressBar(0);
+        try {
+            let progress = 0;
+            const interval = setInterval(() => { if (progress < 90) { progress += 10; updateProgressBar(progress); } else { clearInterval(interval); } }, 200);
+            const response = await fetch(`${API_BASE}/upload`, { method: 'POST', body: formData });
+            clearInterval(interval); updateProgressBar(100);
+            const result = await response.json();
+            if (response.ok && result.status === 'success') { showStatus(`Success! Processed ${result.recordsProcessed} records.`, 'success'); setTimeout(loadResults, 1000); }
+            else { showStatus(`Error: ${result.message}`, 'error'); }
+        } catch (error) { showStatus(`Upload failed: ${error.message}`, 'error'); }
+        finally { uploadBtn.disabled = false; hideProgressBar(); }
+    }
+    async function loadResults() {
+        const loadBtn = document.getElementById('loadBtn');
+        loadBtn.disabled = true;
+        try {
+            const response = await fetch(`${API_BASE}/results`);
+            const results = await response.json();
+            if (response.ok) { allResultsData = results; displayResults(results); renderGraphs(results); hideStatus(); }
+            else { showStatus('Failed to load results', 'error'); }
+        } catch (error) { showStatus(`Failed to load results: ${error.message}`, 'error'); }
+        finally { loadBtn.disabled = false; }
+    }
+    function displayResults(results) {
+        const container = document.getElementById('resultsContainer');
+        if (!results || results.length === 0) { container.innerHTML = '<p>No results found.</p>'; return; }
+        const table = document.createElement('table');
+        table.innerHTML = `<thead><tr><th>Customer ID</th><th>Name</th><th>Credit Score</th><th>Income</th><th>Debt Ratio</th><th>Risk Category</th><th>Recommendations</th></tr></thead><tbody>${results.map(item => `<tr class="${getRiskClass(item.riskCategory)}"><td>${item.customerId||'N/A'}</td><td>${item.customerName||'N/A'}</td><td>${item.creditScore||'N/A'}</td><td>$${item.income?item.income.toLocaleString():'N/A'}</td><td>${item.debtToIncomeRatio?(item.debtToIncomeRatio*100).toFixed(1)+'%':'N/A'}</td><td>${item.riskCategory||'N/A'}</td><td title="${item.recommendations||'No recommendations'}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.recommendations||'No recommendations'}</td></tr>`).join('')}</tbody>`;
+        container.innerHTML = ''; container.appendChild(table);
+    }
+    function getRiskClass(rc) { if (!rc) return ''; const r = rc.toLowerCase(); if (r.includes('high')) return 'risk-high'; if (r.includes('medium')) return 'risk-medium'; if (r.includes('low')) return 'risk-low'; return ''; }
+    async function downloadResults() {
+        const downloadBtn = document.getElementById('downloadBtn'); downloadBtn.disabled = true;
+        try { const response = await fetch(`${API_BASE}/results/download`); if (response.ok) { const blob = await response.blob(); const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'credit-risk-results.csv'; document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url); document.body.removeChild(a); showStatus('File downloaded successfully', 'success'); } else { showStatus('No results file available for download', 'error'); } }
+        catch (error) { showStatus(`Download failed: ${error.message}`, 'error'); }
+        finally { downloadBtn.disabled = false; }
+    }
+    let riskCategoryChart, creditScoreChart, incomeDebtChart, loanAmountChart;
+    function clearGraphs() { if (riskCategoryChart) riskCategoryChart.destroy(); if (creditScoreChart) creditScoreChart.destroy(); if (incomeDebtChart) incomeDebtChart.destroy(); if (loanAmountChart) loanAmountChart.destroy(); }
+    function renderGraphs(data) {
+        clearGraphs();
+        const riskCategories = {}; data.forEach(item => { const c = item.riskCategory||'Unknown'; riskCategories[c] = (riskCategories[c]||0)+1; });
+        const riskLabels = Object.keys(riskCategories); const riskCounts = Object.values(riskCategories);
+        const riskColors = riskLabels.map(l => { if (l.toLowerCase().includes('high')) return '#dc3545'; if (l.toLowerCase().includes('medium')) return '#ffc107'; if (l.toLowerCase().includes('low')) return '#28a745'; return '#6c757d'; });
+        riskCategoryChart = new Chart(document.getElementById('riskCategoryChart').getContext('2d'), { type: 'pie', data: { labels: riskLabels, datasets: [{ data: riskCounts, backgroundColor: riskColors, borderColor: '#fff', borderWidth: 2 }] }, options: { responsive: true, plugins: { legend: { position: 'top' } } } });
+        const bins = { '300-579 (Poor)': 0, '580-669 (Fair)': 0, '670-739 (Good)': 0, '740-799 (Very Good)': 0, '800-850 (Exceptional)': 0 };
+        data.map(i => i.creditScore).filter(s => typeof s==='number').forEach(s => { if (s>=300&&s<=579) bins['300-579 (Poor)']++; else if (s>=580&&s<=669) bins['580-669 (Fair)']++; else if (s>=670&&s<=739) bins['670-739 (Good)']++; else if (s>=740&&s<=799) bins['740-799 (Very Good)']++; else if (s>=800&&s<=850) bins['800-850 (Exceptional)']++; });
+        creditScoreChart = new Chart(document.getElementById('creditScoreChart').getContext('2d'), { type: 'bar', data: { labels: Object.keys(bins), datasets: [{ label: 'Number of Customers', data: Object.values(bins), backgroundColor: 'rgba(54,162,235,0.8)', borderColor: 'rgba(54,162,235,1)', borderWidth: 1 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+        const idData = data.map(i => ({ x: i.income, y: i.debtToIncomeRatio, riskCategory: i.riskCategory })).filter(i => typeof i.x==='number' && typeof i.y==='number');
+        incomeDebtChart = new Chart(document.getElementById('incomeDebtChart').getContext('2d'), { type: 'scatter', data: { datasets: [{ label: 'Customer Data', data: idData, backgroundColor: idData.map(i => { const r = i.riskCategory?i.riskCategory.toLowerCase():''; if (r.includes('high')) return 'rgba(255,99,132,0.6)'; if (r.includes('medium')) return 'rgba(255,206,86,0.6)'; if (r.includes('low')) return 'rgba(75,192,192,0.6)'; return 'rgba(153,102,255,0.6)'; }) }] }, options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `Income: $${ctx.raw.x.toLocaleString()}, Debt: ${(ctx.raw.y*100).toFixed(1)}%, Risk: ${ctx.raw.riskCategory||'N/A'}` } } }, scales: { x: { type: 'linear', title: { display: true, text: 'Income ($)' } }, y: { title: { display: true, text: 'Debt to Income Ratio' } } } } });
+        const loanAmounts = data.map(i => i.loanAmount).filter(a => typeof a==='number');
+        const binSize = 10000; const maxLoan = Math.max(...loanAmounts); const laBins = {};
+        for (let i = 0; i <= maxLoan+binSize; i += binSize) laBins[`$${i.toLocaleString()}-$${(i+binSize).toLocaleString()}`] = 0;
+        loanAmounts.forEach(a => { const k = `$${(Math.floor(a/binSize)*binSize).toLocaleString()}-$${(Math.floor(a/binSize)*binSize+binSize).toLocaleString()}`; if (laBins[k]!==undefined) laBins[k]++; });
+        const sortedLabels = Object.keys(laBins).sort((a,b) => parseInt(a.split('-')[0].replace(/[$,]/g,''))-parseInt(b.split('-')[0].replace(/[$,]/g,'')));
+        loanAmountChart = new Chart(document.getElementById('loanAmountChart').getContext('2d'), { type: 'line', data: { labels: sortedLabels, datasets: [{ label: 'Number of Loans', data: sortedLabels.map(l => laBins[l]), backgroundColor: 'rgba(153,102,255,0.6)', borderColor: 'rgba(153,102,255,1)', borderWidth: 1, fill: false }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { ticks: { autoSkip: true, maxRotation: 45, minRotation: 45 } } } } });
+    }
+    function applyFilters() {
+        const csMin = parseFloat(document.getElementById('filterCreditScoreMin').value), csMax = parseFloat(document.getElementById('filterCreditScoreMax').value);
+        const incMin = parseFloat(document.getElementById('filterIncomeMin').value), incMax = parseFloat(document.getElementById('filterIncomeMax').value);
+        const drMin = parseFloat(document.getElementById('filterDebtRatioMin').value), drMax = parseFloat(document.getElementById('filterDebtRatioMax').value);
+        const rc = document.getElementById('filterRiskCategory').value;
+        displayResults(allResultsData.filter(item => {
+            if (!isNaN(csMin) && item.creditScore < csMin) return false; if (!isNaN(csMax) && item.creditScore > csMax) return false;
+            if (!isNaN(incMin) && item.income < incMin) return false; if (!isNaN(incMax) && item.income > incMax) return false;
+            if (!isNaN(drMin) && item.debtToIncomeRatio < drMin) return false; if (!isNaN(drMax) && item.debtToIncomeRatio > drMax) return false;
+            if (rc && item.riskCategory !== rc) return false; return true;
+        }));
+    }
+    function clearFilters() { ['filterCreditScoreMin','filterCreditScoreMax','filterIncomeMin','filterIncomeMax','filterDebtRatioMin','filterDebtRatioMax'].forEach(id => document.getElementById(id).value=''); document.getElementById('filterRiskCategory').value=''; displayResults(allResultsData); }
+    window.onload = function() { loadResults(); };
+</script>
+</body>
+</html>
